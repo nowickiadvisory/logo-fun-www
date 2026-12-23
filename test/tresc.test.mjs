@@ -12,11 +12,11 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const czytaj = (p) => readFileSync(join(root, p), 'utf8');
 const bialeZnaki = (s) => s.replace(/\s+/g, ' ').trim();
 const odmarkdown = (s) =>
-  s.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\*\*/g, '');
+  s.replace(/^(?:## |- )/gm, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\*\*/g, '');
 const tekstHtml = (html) =>
   bialeZnaki(
     html
-      .replace(/<\/(p|h1|li|ul)>/g, ' ') // granice bloków = odstęp; znaczniki inline znikają bez śladu
+      .replace(/<\/(p|h1|h2|li|ul)>/g, ' ') // granice bloków = odstęp; znaczniki inline znikają bez śladu
       .replace(/<[^>]+>/g, '')
       .replace(/&lt;/g, '<')
       .replace(/&gt;/g, '>')
@@ -33,18 +33,27 @@ const STRONY = [
 
 test('polityka prywatności: tekst strony = blok kontraktu', () => {
   const html = czytaj('polityka-prywatnosci/index.html');
-  const data = /\(wersja 1\.1, (20\d\d-\d\d-\d\d)\)/.exec(html)?.[1];
+  const data = /\(wersja 1\.3, (20\d\d-\d\d-\d\d)\)/.exec(html)?.[1];
   assert.ok(data, 'data publikacji w nagłówku');
   const oczekiwany = bialeZnaki(odmarkdown(podstaw(czytaj('tresc/polityka.md'), data)));
   assert.equal(tekstHtml(main(html)), oczekiwany);
 });
 
-test('polityka 1.1 (D185): logowanie linkiem z e-maila i opcjonalne hasło, bez „kodów logowania”', () => {
-  const tekst = tekstHtml(main(czytaj('polityka-prywatnosci/index.html')));
-  assert.ok(tekst.includes('adres e-mail (do logowania linkiem z e-maila), a jeśli ustawisz hasło'));
-  assert.ok(tekst.includes('wyłącznie w postaci zaszyfrowanego skrótu'));
-  assert.ok(tekst.includes('Linki do logowania i do zmiany hasła wysyła w naszym imieniu dostawca poczty e-mail.'));
-  assert.ok(!/logowania kodem|Kody logowania/.test(tekst));
+test('polityka 1.3 (D304, D341): logowanie kodem, dostawcy z umowami, statystyki z podstawą prawną', () => {
+  const html = czytaj('polityka-prywatnosci/index.html');
+  const tekst = tekstHtml(main(html));
+  for (const t of [
+    'adres e-mail (do logowania kodem z e-maila)',
+    'Supabase na serwerach we Frankfurcie (UE) na podstawie umowy powierzenia ze standardowymi klauzulami umownymi.',
+    'Kody logowania wysyła dostawca poczty Resend (Plus Five Five, Inc., USA) na podstawie umowy powierzenia ze standardowymi klauzulami umownymi zatwierdzonymi przez Komisję Europejską.',
+    'Szczegółowe zapisy usuwamy po 60 dniach.',
+    'Podstawa prawna. Statystyki prowadzimy na podstawie naszego prawnie uzasadnionego interesu (art. 6 ust. 1 lit. f RODO)',
+    'tylko losowy numer instalacji. Możesz się temu sprzeciwić',
+  ])
+    assert.ok(tekst.includes(t), t);
+  assert.ok(html.includes('<h2>Statystyki używania aplikacji</h2>'));
+  assert.equal(html.match(/<li>/g).length, 7);
+  assert.doesNotMatch(tekst, /hasł|12 miesięcy|Linki do logowania|Do sprawdzenia/i);
 });
 
 test('usuń konto: tekst strony = blok kontraktu', () => {
