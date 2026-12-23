@@ -8,7 +8,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const BASE = 'https://nowickiadvisory.github.io/logo-fun-www/';
 export const MAIL = 'milany2020+logofun@gmail.com';
 export const AKAPIT_DOSTAWCY =
-  'Dane przechowujemy u dostawcy chmury Supabase na serwerach we Frankfurcie (UE). Linki do logowania i do zmiany hasła wysyła w naszym imieniu dostawca poczty e-mail.';
+  'Dane przechowujemy u dostawcy chmury Supabase na serwerach we Frankfurcie (UE) na podstawie umowy powierzenia ze standardowymi klauzulami umownymi. Kody logowania wysyła dostawca poczty Resend (Plus Five Five, Inc., USA) na podstawie umowy powierzenia ze standardowymi klauzulami umownymi zatwierdzonymi przez Komisję Europejską.';
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -30,12 +30,19 @@ function inline(linia) {
   return out + esc(linia.slice(i));
 }
 
-/** Pierwsza linia = <h1> (bez **), każda kolejna niepusta linia = <p>. */
+/** Pierwsza linia = <h1> (bez **), `## x` = <h2>, `- x` = pozycja listy, każda inna niepusta linia = <p>. */
 export function mdNaHtml(md) {
   const linie = md.split('\n').filter((l) => l.trim() !== '');
   const [pierwsza, ...reszta] = linie;
   const h1 = pierwsza.replace(/\*\*/g, '');
-  return [`<h1>${esc(h1)}</h1>`, ...reszta.map((l) => `<p>${inline(l)}</p>`)].join('\n');
+  const blok = (l) => {
+    if (l.startsWith('## ')) return `<h2>${inline(l.slice(3))}</h2>`;
+    if (l.startsWith('- ')) return `<li>${inline(l.slice(2))}</li>`;
+    return `<p>${inline(l)}</p>`;
+  };
+  return [`<h1>${esc(h1)}</h1>`, ...reszta.map(blok)]
+    .join('\n')
+    .replace(/<li>.*<\/li>(?:\n<li>.*<\/li>)*/g, (li) => `<ul>\n${li}\n</ul>`);
 }
 
 const STOPKA = `<footer>
